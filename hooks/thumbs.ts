@@ -1,5 +1,5 @@
 // /sakura 面板的预览卡片：每套主题一张 16:10 的小图。
-// 背景是这套主题的场景（静止、简化：花朵画成圆点，立绘换成低分辨率版本），
+// 背景是这套主题的场景（静止、简化：花朵画成圆点，立绘换成卡片专用的较小版本），
 // 中间叠一个迷你聊天界面，用这套主题自己的面板、气泡、工具行、输入框和强调色。
 // 纯矢量、没有动画；加载时算好，画面板时直接用。
 
@@ -50,7 +50,7 @@ const paint = (attr: 'fill' | 'stroke', hex: string | undefined, fallback: strin
   return `${attr}="#${m[1]}" ${attr}-opacity="${n(parseInt(m[2]!, 16) / 255)}"`
 }
 
-const gradients = (p: AnyScenePalette, glowAt: string) => `<defs>
+const gradients = (p: ScenePalette | GirlScenePalette, glowAt: string) => `<defs>
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
 <stop offset="0" stop-color="${p.sky[0]}"/><stop offset="0.55" stop-color="${p.sky[1]}"/><stop offset="1" stop-color="${p.sky[2]}"/>
 </linearGradient>
@@ -150,9 +150,7 @@ const mockUi = (i: ThumbInput) => {
 
 export const makeThumb = (i: ThumbInput): string => {
   const p = i.scene
-  const back = 'kind' in p && p.kind === 'claude-girl'
-    ? girlBack(p, i.thumbArt ?? p.art)
-    : sakuraBack(p as ScenePalette)
+  const back = 'kind' in p ? girlBack(p, i.thumbArt ?? p.art) : sakuraBack(p)
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${VH}" width="${THUMB_WIDTH}" height="${THUMB_HEIGHT}">`
     + `<clipPath id="card"><rect width="${VW}" height="${VH}" rx="14"/></clipPath><g clip-path="url(#card)">${back}${mockUi(i)}</g></svg>`
 }

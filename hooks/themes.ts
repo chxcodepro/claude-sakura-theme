@@ -4,11 +4,14 @@
 import type { ThemeBackdropGlass, ThemeStyle } from 'claude-code'
 
 import { DEEPSEEK_CUTE } from './deepseek-art.js'
+import { DEEPSEEK_CUTE_HD } from './deepseek-art-hd.js'
 import { DEEPSEEK_CUTE_THUMB } from './deepseek-thumbs.js'
 import { GIRL_CUTE } from './girl-art.js'
 import type { GirlArt } from './girl-art.js'
+import { GIRL_CUTE_HD } from './girl-art-hd.js'
 import { GIRL_CUTE_THUMB } from './girl-thumbs.js'
 import type { makeColors } from './make-colors.js'
+import type { GirlArtLayers } from './scene-girl.js'
 import type { AnyScenePalette } from './scenes.js'
 
 export type SakuraTheme = {
@@ -20,7 +23,7 @@ export type SakuraTheme = {
   glass: ThemeBackdropGlass
   style: ThemeStyle
   scene: AnyScenePalette
-  // 面板预览卡片用的低分辨率立绘（立绘主题才有）
+  // 面板预览卡片用的小图：角色主题的低分辨率立绘；樱花主题不用
   thumbArt?: GirlArt
   // 背景的无障碍描述
   alt: string
@@ -104,7 +107,7 @@ const WHALE = {
   },
 } as const
 
-export const THEMES: readonly SakuraTheme[] = [
+const BASE: readonly SakuraTheme[] = [
   {
     id: 'peach',
     name: '春樱·桃红',
@@ -228,13 +231,33 @@ export const THEMES: readonly SakuraTheme[] = [
       petalCount: 36,
     },
   },
-  girl('girl-cute', 'Claude娘·可爱', ['cute', '可爱', 'claude娘', '4'], GIRL_CUTE, GIRL_CUTE_THUMB, '米色书房里，抱着橙色书本、笑得很开心的橙发少女，身边飘着小花'),
-  whale('ds-sunny-cute', 'DeepSeek娘·晴·可爱', ['晴可爱', '吃白饭', 'deepseek', '晴', '鲸鱼', '5'], 'sunny', DEEPSEEK_CUTE, DEEPSEEK_CUTE_THUMB, '淡蓝的海面，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
-  whale('ds-deep-cute', 'DeepSeek娘·夜·可爱', ['夜可爱', '大肥鱼', '夜', '深海', '6'], 'deep', DEEPSEEK_CUTE, DEEPSEEK_CUTE_THUMB, '深夜的海里，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
+  girl('girl-cute', 'Claude娘·可爱', ['cute', '可爱', 'claude娘', '4'], GIRL_CUTE, GIRL_CUTE_HD, GIRL_CUTE_THUMB, '米色书房里，抱着橙色书本、笑得很开心的橙发少女，身边飘着小花'),
+  whale('ds-sunny-cute', 'DeepSeek娘·晴·可爱', ['晴可爱', '吃白饭', 'deepseek', '晴', '鲸鱼', '5'], 'sunny', DEEPSEEK_CUTE, DEEPSEEK_CUTE_HD, DEEPSEEK_CUTE_THUMB, '淡蓝的海面，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
+  whale('ds-deep-cute', 'DeepSeek娘·夜·可爱', ['夜可爱', '大肥鱼', '夜', '深海', '6'], 'deep', DEEPSEEK_CUTE, DEEPSEEK_CUTE_HD, DEEPSEEK_CUTE_THUMB, '深夜的海里，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
 ]
 
+// 聊天气泡半透明：用户和 Claude 的消息气泡底色统一调到这个不透明度，透出后面的背景。
+// 桌面版要求气泡上的字对后面的颜色至少 3:1，不够就整条退回它自己的样式；
+// 背景可能是任何颜色，按最坏情况（后面纯黑或纯白）算，60% 时浅色和深色主题都还够
+export const BUBBLE_OPACITY = 0.6
 
-function whale(id: string, name: string, aliases: readonly string[], mode: keyof typeof WHALE, art: GirlArt, thumbArt: GirlArt, alt: string): SakuraTheme {
+type MessageRule = Exclude<NonNullable<ThemeStyle['UserMessage']>, readonly unknown[]>
+const seeThroughRule = (r: MessageRule): MessageRule => {
+  const m = typeof r.backgroundColor === 'string' ? /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(r.backgroundColor) : null
+  if (!m) return r
+  const alpha = Math.round(BUBBLE_OPACITY * 255).toString(16).padStart(2, '0')
+  return { ...r, backgroundColor: `#${m[1]}${alpha}` }
+}
+const seeThrough = (r: ThemeStyle['UserMessage']): ThemeStyle['UserMessage'] =>
+  r === undefined ? undefined : Array.isArray(r) ? (r as readonly MessageRule[]).map(seeThroughRule) : seeThroughRule(r as MessageRule)
+
+export const THEMES: readonly SakuraTheme[] = BASE.map(t => ({
+  ...t,
+  style: { ...t.style, UserMessage: seeThrough(t.style.UserMessage), AssistantMessage: seeThrough(t.style.AssistantMessage) },
+}))
+
+
+function whale(id: string, name: string, aliases: readonly string[], mode: keyof typeof WHALE, art: GirlArt, hd: GirlArtLayers, thumbArt: GirlArt, alt: string): SakuraTheme {
   const w = WHALE[mode]
   return {
     id,
@@ -245,12 +268,12 @@ function whale(id: string, name: string, aliases: readonly string[], mode: keyof
     glass: w.glass,
     style: w.style,
     thumbArt,
-    scene: { kind: 'claude-girl', art, floaterShape: 'bubble', bleed: 0.04, ...w.scene },
+    scene: { kind: 'claude-girl', art, hd, floaterShape: 'bubble', bleed: 0.04, ...w.scene },
   }
 }
 
 // Claude 娘主题用「书房午后」配色：暖米底、橙色强调（对比度 4.9:1 以上）、桃杏色气泡
-function girl(id: string, name: string, aliases: readonly string[], art: GirlArt, thumbArt: GirlArt, alt: string): SakuraTheme {
+function girl(id: string, name: string, aliases: readonly string[], art: GirlArt, hd: GirlArtLayers, thumbArt: GirlArt, alt: string): SakuraTheme {
   return {
     id,
     name,
@@ -286,6 +309,7 @@ function girl(id: string, name: string, aliases: readonly string[], art: GirlArt
     scene: {
       kind: 'claude-girl',
       art,
+      hd,
       sky: ['#f7efe2', '#f3eadb', '#eee2cf'],
       glow: { color: '#f0a46b', opacity: 0.3 },
       mist: { color: '#e8b48c', opacity: 0.3 },

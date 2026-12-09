@@ -2,17 +2,22 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
-import { sceneOf } from './scenes.js'
+import { sceneLayersOf, sceneOf } from './scenes.js'
 import { DEFAULT_THEME, findTheme, THEMES } from './themes.js'
 import type { SakuraTheme } from './themes.js'
 import { makeThumb, THUMB_HEIGHT, THUMB_WIDTH } from './thumbs.js'
 
 const STORE_KEY = 'theme'
+const STORE_HD = 'hd'
 const SCENE_PREFIX = 'sakura-'
+// 高清背景的场景名多一个后缀，画背景时据此选分层版本
+const HD_SUFFIX = '-hd'
 
 // 面板开没开、当前是哪套（会话内的状态，画面板时读）
 const isPickerOpen = atom({ plugin: 'sakura-theme', key: 'isPickerOpen' } as const, false)
 const current = atom({ plugin: 'sakura-theme', key: 'current' } as const, DEFAULT_THEME)
+// 角色和整幅画主题用高清分层背景（静止，默认）还是普通背景（会动）
+const isHd = atom({ plugin: 'sakura-theme', key: 'isHd' } as const, true)
 
 // 预览卡片要用的颜色：这套主题的底色、文字色和强调色
 const thumbOf = (t: SakuraTheme) => {
@@ -28,13 +33,14 @@ const thumbOf = (t: SakuraTheme) => {
   })
 }
 
-// 加载时把每套主题的配色、背景和预览卡片都算好
-const BUILT = new Map(
-  THEMES.map(t => {
-    const { theme, problems } = makeColors(t.colors)
-    return [t.id, { t, colors: theme, problems, scene: sceneOf(t.scene), thumb: thumbOf(t) }] as const
-  }),
-)
+// 一套主题的配色、背景和预览卡片，算好放着，换主题和画背景时直接用
+const build = (t: SakuraTheme) => {
+  const { theme, problems } = makeColors(t.colors)
+  return { t, colors: theme, problems, scene: sceneOf(t.scene), layers: sceneLayersOf(t.scene), thumb: thumbOf(t) }
+}
+
+// 加载时把每套主题都算好
+const BUILT = new Map(THEMES.map(t => [t.id, build(t)] as const))
 
 const builtOf = (id: string) => BUILT.get(id) ?? BUILT.get(DEFAULT_THEME)!
 
@@ -46,13 +52,14 @@ const savedId = async ($: EngineInterface) => {
 
 const apply = async ($: EngineInterface, id: string) => {
   const b = builtOf(id)
+  const hd = b.layers !== undefined && (await read($, isHd))
   // 会让 Desktop 整个不上色的配色问题，弹出来提醒
   const unpainted = b.problems.find(line => line.startsWith("Desktop won't paint"))
   if (unpainted !== undefined) $.ui.toast(unpainted)
 
   const base: ThemeSetArgs = {
     colors: b.colors,
-    backdrop: { scene: SCENE_PREFIX + b.t.id, glass: b.t.glass },
+    backdrop: { scene: SCENE_PREFIX + b.t.id + (hd ? HD_SUFFIX : ''), glass: b.t.glass },
   }
   let set
   try {
@@ -73,8 +80,19 @@ const choose = async ($: EngineInterface, id: string) => {
   return apply($, id)
 }
 
+// 切换高清背景：记住，再把当前主题重新换上一次
+const setHd = async ($: EngineInterface, wanted: boolean) => {
+  await $.store.set(STORE_HD, wanted)
+  await update($, isHd, () => wanted)
+  return apply($, await read($, current))
+}
+
+const HD_WORDS = ['高清', 'hd']
+const MOTION_WORDS = ['动态', '会动', 'motion']
+
 const usage = () =>
   `可选主题：${THEMES.map(t => `${t.name}（/sakura ${t.aliases[1] ?? t.id}）`).join('、')}；只输入 /sakura 会打开选择面板。`
+  + '角色主题可以换高清背景：/sakura 高清（画面静止），/sakura 动态（换回会动的普通背景）。'
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -86,6 +104,9 @@ export const register: Register = on => {
     })
     const id = await savedId($)
     await update($, current, () => id)
+    // 没选过就用高清；明确关掉过（false）才用会动的普通版
+    const hd = await $.store.get(STORE_HD)
+    await update($, isHd, () => hd !== false)
     await apply($, id)
     return next(e)
   })
@@ -96,6 +117,12 @@ export const register: Register = on => {
       // 只输入 /sakura：在输入框上方打开面板，不进对话
       await update($, isPickerOpen, () => true)
       return { isTextDisplayOnly: true }
+    }
+    if (HD_WORDS.includes(word.toLowerCase()) || MOTION_WORDS.includes(word.toLowerCase())) {
+      const wanted = HD_WORDS.includes(word.toLowerCase())
+      const t = await setHd($, wanted)
+      const note = builtOf(t.id).layers === undefined ? '，当前这套没有高清背景，换到角色主题时生效' : ''
+      return { text: wanted ? `角色背景：高清（静止）${note}` : `角色背景：会动的普通版${note}`, isTextDisplayOnly: true }
     }
     const found = findTheme(word)
     if (!found) return { text: `没有叫「${word}」的主题。${usage()}`, isTextDisplayOnly: true }
@@ -115,6 +142,7 @@ export const register: Register = on => {
     if (e.props.hasSurvey || !(await read($, isPickerOpen))) return next(e)
 
     const id = await read($, current)
+    const hd = await read($, isHd)
     const { Box, Button, Text } = $.ui.resolve(e)
     const close = () => update($, isPickerOpen, () => false)
     const pick = (t: SakuraTheme, i: number) => (
@@ -149,7 +177,15 @@ export const register: Register = on => {
       <Box flexDirection="column" gap={0}>
         <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap={1}>
           <Text dimColor>{sideways ? `樱花主题：点名字换上，${keys}；放不下时左右滑` : `樱花主题：点名字换上，${keys}`}</Text>
-          <Button key="close" label="关闭" dimColor onPress={close} />
+          <Box flexDirection="row" alignItems="center" gap={1}>
+            <Button
+              key="hd"
+              label={hd ? '角色背景：高清·静止' : '角色背景：会动'}
+              variant="secondary"
+              onPress={() => setHd($, !hd)}
+            />
+            <Button key="close" label="关闭" dimColor onPress={close} />
+          </Box>
         </Box>
         <Box flexDirection="row" flexWrap={sideways ? 'nowrap' : 'wrap'} overflowX={sideways ? 'scroll' : undefined} gap={1}>
           {THEMES.map((t, i) => {
@@ -181,8 +217,16 @@ export const register: Register = on => {
     const scene = e.props.scene
     if (!scene.startsWith(SCENE_PREFIX)) return next(e)
 
-    const b = builtOf(scene.slice(SCENE_PREFIX.length))
-    const { Svg } = $.ui.resolve(e)
-    return <Svg source={b.scene} alt={b.t.alt} />
+    const name = scene.slice(SCENE_PREFIX.length)
+    const hd = name.endsWith(HD_SUFFIX)
+    const b = builtOf(hd ? name.slice(0, -HD_SUFFIX.length) : name)
+    const { Box, Svg } = $.ui.resolve(e)
+    if (!hd || b.layers === undefined) return <Svg source={b.scene} alt={b.t.alt} />
+    // 高清：几层 Svg 叠在一起（桌面版把每个都铺满窗口），只有第一层带描述
+    return (
+      <Box>
+        {b.layers.map((source, i) => <Svg source={source} alt={i === 0 ? b.t.alt : ''} />)}
+      </Box>
+    )
   })
 }
