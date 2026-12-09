@@ -1,9 +1,13 @@
-// 三套樱花主题：配色、毛玻璃、消息样式、背景场景
-// 数值来自樱花粉选择器（背景染粉 40%，强调色和气泡跟随花色）
+// 全部主题：三套樱花（数值来自樱花粉选择器，背景染粉 40%，强调色和气泡跟随花色）、
+// 三套 Claude 娘（书房午后配色 + 三张立绘，见 girl-art.ts）、
+// 四套 DeepSeek 娘（深海·晴 / 深海·夜 两种配色 × 两张立绘，见 deepseek-art.ts，那个文件按 CC BY-NC-SA 4.0 发布）
 import type { ThemeBackdropGlass, ThemeStyle } from 'claude-code'
 
+import { DEEPSEEK_BASE, DEEPSEEK_CUTE } from './deepseek-art.js'
+import { GIRL_CUTE, GIRL_IVORY, GIRL_ORANGE } from './girl-art.js'
+import type { GirlArt } from './girl-art.js'
 import type { makeColors } from './make-colors.js'
-import type { ScenePalette } from './scene.js'
+import type { AnyScenePalette } from './scenes.js'
 
 export type SakuraTheme = {
   id: string
@@ -13,17 +17,95 @@ export type SakuraTheme = {
   colors: Parameters<typeof makeColors>[0]
   glass: ThemeBackdropGlass
   style: ThemeStyle
-  scene: ScenePalette
+  scene: AnyScenePalette
+  // 背景的无障碍描述
+  alt: string
 }
 
 const ROLES = { danger: '#c23b4b', success: '#3f8a5c', warning: '#a8701c', pro: '#8a5cb8' } as const
 const TEXT = { 'text-primary': '#2e2226', 'text-secondary': '#5a474d', 'text-muted': '#6e5a60' } as const
+
+// DeepSeek 娘的两套配色：深海·晴（浅色）、深海·夜（深色），背景是往上冒的气泡，鲸尾在右边所以几乎不出画
+const WHALE = {
+  sunny: {
+    colors: {
+      label: 'DeepSeek Girl Sunny',
+      only: 'light',
+      roles: { accent: '#1f5fae', danger: '#b83a4a', success: '#2f7d5a', warning: '#946a10', pro: '#6a55b0' },
+      light: {
+        gray: {
+          anchors: {
+            'surface-0': '#eaf1f7', 'surface-1': '#f2f7fb', 'surface-2': '#f9fcfe', 'surface-3': '#f9fcfe',
+            'text-primary': '#16263a', 'text-secondary': '#3d5068', 'text-muted': '#53647a',
+          },
+        },
+      },
+    },
+    glass: { blur: 16, tint: '#f2f7fb', opacity: 0.62 },
+    style: {
+      Heading: { color: '#18508f' },
+      UserMessage: {
+        color: '#16263a', backgroundColor: '#d6e6f7', radius: 18, paddingX: 16, paddingY: 10,
+        borderColor: '#1f5fae44', borderWidth: 1, shadow: { y: 4, blur: 14, color: '#1f5fae22' },
+      },
+      AssistantMessage: {
+        backgroundColor: '#f9fcfef0', radius: 18, paddingX: 18, paddingY: 12,
+        borderColor: '#1f5fae33', borderWidth: 1, shadow: { y: 6, blur: 20, color: '#16263a14' },
+      },
+      ToolUse: { color: '#3d5068', backgroundColor: '#f2f7fbf0', radius: 12, paddingX: 10, borderColor: '#1f5fae33' },
+    },
+    scene: {
+      sky: ['#dcebf7', '#eaf2f9', '#f3f8fc'],
+      glow: { color: '#9fd0ff', opacity: 0.35 },
+      mist: { color: '#7fb8e8', opacity: 0.25 },
+      floaters: ['#5fa0e0', '#8cc4f0', '#3f7fc8'],
+      floaterCount: 18,
+    },
+  },
+  deep: {
+    colors: {
+      label: 'DeepSeek Girl Deep',
+      only: 'dark',
+      roles: { accent: '#6cb2ff', danger: '#f0707f', success: '#6fd0a0', warning: '#e8c070', pro: '#b8a6f0' },
+      dark: {
+        gray: {
+          anchors: {
+            'surface-0': '#0f1a2a', 'surface-1': '#142236', 'surface-2': '#1a2a40', 'surface-3': '#203149',
+            'text-primary': '#e8f0fa', 'text-secondary': '#b9c8da', 'text-muted': '#93a4b9',
+          },
+        },
+      },
+    },
+    glass: { blur: 18, tint: '#0f1a2a', opacity: 0.6 },
+    style: {
+      Heading: { color: '#8cc4ff' },
+      UserMessage: {
+        color: '#eef5ff', backgroundColor: '#1f3a5c', radius: 18, paddingX: 16, paddingY: 10,
+        borderColor: '#6cb2ff40', borderWidth: 1, shadow: { y: 4, blur: 14, color: '#00000059' },
+      },
+      AssistantMessage: {
+        backgroundColor: '#142236eb', radius: 18, paddingX: 18, paddingY: 12,
+        borderColor: '#6cb2ff24', borderWidth: 1, shadow: { y: 6, blur: 20, color: '#00000066' },
+      },
+      ToolUse: { color: '#b9c8da', backgroundColor: '#1a2a40e6', radius: 12, paddingX: 10, borderColor: '#6cb2ff1f' },
+    },
+    scene: {
+      sky: ['#13243a', '#0f1a2a', '#0a121e'],
+      glow: { color: '#3f8fe0', opacity: 0.3 },
+      mist: { color: '#1f5fae', opacity: 0.3 },
+      stars: { color: '#dceaff', count: 16 },
+      floaters: ['#6cb2ff', '#9fd0ff', '#3f7fc8'],
+      floaterCount: 16,
+    },
+  },
+} as const
 
 export const THEMES: readonly SakuraTheme[] = [
   {
     id: 'peach',
     name: '春樱·桃红',
     aliases: ['peach', '桃红', '粉', '1'],
+    alt: '樱花枝下，桃红花瓣慢慢飘落',
     colors: {
       label: 'Sakura Peach',
       only: 'light',
@@ -62,6 +144,7 @@ export const THEMES: readonly SakuraTheme[] = [
     id: 'coral',
     name: '春樱·珊瑚',
     aliases: ['coral', '珊瑚', '橙', '2'],
+    alt: '樱花枝下，珊瑚色花瓣慢慢飘落',
     colors: {
       label: 'Sakura Coral',
       only: 'light',
@@ -101,6 +184,7 @@ export const THEMES: readonly SakuraTheme[] = [
     id: 'dusk',
     name: '暮樱·橘',
     aliases: ['dusk', '橘', '暮樱', '3'],
+    alt: '暮色里的樱花枝，橘色花瓣飘落，天上有弯月和星星',
     colors: {
       label: 'Sakura Dusk',
       only: 'dark',
@@ -140,7 +224,74 @@ export const THEMES: readonly SakuraTheme[] = [
       petalCount: 36,
     },
   },
+  girl('girl-cute', 'Claude娘·可爱', ['cute', '可爱', 'claude娘', '4'], GIRL_CUTE, '米色书房里，抱着橙色书本、笑得很开心的橙发少女，身边飘着小花'),
+  girl('girl-ivory', 'Claude娘·米白', ['ivory', '米白', '5'], GIRL_IVORY, '米色书房里，穿米白长裙、抱着橙色书本的橙发少女，身边飘着小花'),
+  girl('girl-orange', 'Claude娘·暖橙', ['orange', '暖橙', '6'], GIRL_ORANGE, '米色书房里，穿暖橙长裙、抱着橙色书本的橙发少女，身边飘着小花'),
+  whale('ds-sunny', 'DeepSeek娘·晴', ['deepseek', '晴', '鲸鱼', '7'], 'sunny', DEEPSEEK_BASE, '淡蓝的海面，穿蓝白女仆装、拖着大鲸尾的蓝发少女，身边冒着气泡'),
+  whale('ds-sunny-cute', 'DeepSeek娘·晴·可爱', ['晴可爱', '吃白饭', '8'], 'sunny', DEEPSEEK_CUTE, '淡蓝的海面，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
+  whale('ds-deep', 'DeepSeek娘·夜', ['夜', '深海', '9'], 'deep', DEEPSEEK_BASE, '深夜的海里，穿蓝白女仆装、拖着大鲸尾的蓝发少女，身后一团冷光，身边冒着气泡'),
+  whale('ds-deep-cute', 'DeepSeek娘·夜·可爱', ['夜可爱', '大肥鱼', '10'], 'deep', DEEPSEEK_CUTE, '深夜的海里，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
 ]
+
+
+function whale(id: string, name: string, aliases: readonly string[], mode: keyof typeof WHALE, art: GirlArt, alt: string): SakuraTheme {
+  const w = WHALE[mode]
+  return {
+    id,
+    name,
+    aliases,
+    alt,
+    colors: w.colors,
+    glass: w.glass,
+    style: w.style,
+    scene: { kind: 'claude-girl', art, floaterShape: 'bubble', bleed: 0.04, ...w.scene },
+  }
+}
+
+// Claude 娘主题共用「书房午后」配色：暖米底、橙色强调（对比度 4.9:1 以上）、桃杏色气泡
+function girl(id: string, name: string, aliases: readonly string[], art: GirlArt, alt: string): SakuraTheme {
+  return {
+    id,
+    name,
+    aliases,
+    alt,
+    colors: {
+      label: 'Claude Girl',
+      only: 'light',
+      roles: { accent: '#ab4722', danger: '#b83a3a', success: '#4d7c45', warning: '#9a6a0c', pro: '#7a5aa6' },
+      light: {
+        gray: {
+          anchors: {
+            'surface-0': '#f3ece0', 'surface-1': '#f8f3ea', 'surface-2': '#fdfaf4', 'surface-3': '#fdfaf4',
+            'text-primary': '#2b2420', 'text-secondary': '#574b42', 'text-muted': '#6e6157',
+          },
+        },
+      },
+    },
+    glass: { blur: 16, tint: '#f8f3ea', opacity: 0.62 },
+    style: {
+      Heading: { color: '#943b19' },
+      UserMessage: {
+        color: '#2b2420', backgroundColor: '#f6d9c4', radius: 18, paddingX: 16, paddingY: 10,
+        borderColor: '#ab472244', borderWidth: 1, shadow: { y: 4, blur: 14, color: '#ab472222' },
+      },
+      AssistantMessage: {
+        backgroundColor: '#fdfaf4f0', radius: 18, paddingX: 18, paddingY: 12,
+        borderColor: '#ab472233', borderWidth: 1, shadow: { y: 6, blur: 20, color: '#5a3a2a14' },
+      },
+      ToolUse: { color: '#574b42', backgroundColor: '#f8f3eaf0', radius: 12, paddingX: 10, borderColor: '#ab472233' },
+    },
+    scene: {
+      kind: 'claude-girl',
+      art,
+      sky: ['#f7efe2', '#f3eadb', '#eee2cf'],
+      glow: { color: '#f0a46b', opacity: 0.3 },
+      mist: { color: '#e8b48c', opacity: 0.3 },
+      floaters: ['#e07a3f', '#f0a46b', '#f3e6cf', '#d9703a'],
+      floaterCount: 16,
+    },
+  }
+}
 
 export const DEFAULT_THEME = 'peach'
 

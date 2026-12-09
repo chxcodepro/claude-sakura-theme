@@ -38,9 +38,10 @@ const BLOSSOMS = [
 ] as const
 
 const PETAL = 'M0 0C3 -6 11 -7 14 -2C13 4 6 8 0 0Z'
-const BANDS = [['a', 200], ['b', 500], ['c', 800]] as const
+export const BANDS = [['a', 200], ['b', 500], ['c', 800]] as const
 
-const STYLE = `
+// 飘落、翻转、星星明暗的动画，樱花和 Claude 娘两种场景共用
+export const FALL_STYLE = `
 .f { animation-timing-function: linear; animation-iteration-count: infinite; }
 .a { animation-name: fa; }
 .b { animation-name: fb; }
@@ -121,7 +122,7 @@ export const makeScene = (p: ScenePalette): string => {
     : ''
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
-<style>${STYLE}</style>
+<style>${FALL_STYLE}</style>
 <defs>
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
 <stop offset="0" stop-color="${p.sky[0]}"/>

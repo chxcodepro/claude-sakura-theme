@@ -1,17 +1,22 @@
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
-import { makeScene } from './scene.js'
+import { sceneOf } from './scenes.js'
 import { DEFAULT_THEME, findTheme, THEMES } from './themes.js'
 
 const STORE_KEY = 'theme'
 const SCENE_PREFIX = 'sakura-'
 
+// 面板开没开、当前是哪套（会话内的状态，画面板时读）
+const isPickerOpen = atom({ plugin: 'sakura-theme', key: 'isPickerOpen' } as const, false)
+const current = atom({ plugin: 'sakura-theme', key: 'current' } as const, DEFAULT_THEME)
+
 // 加载时把每套主题的配色和背景都算好
 const BUILT = new Map(
   THEMES.map(t => {
     const { theme, problems } = makeColors(t.colors)
-    return [t.id, { t, colors: theme, problems, scene: makeScene(t.scene) }] as const
+    return [t.id, { t, colors: theme, problems, scene: sceneOf(t.scene) }] as const
   }),
 )
 
@@ -45,37 +50,71 @@ const apply = async ($: EngineInterface, id: string) => {
   return b.t
 }
 
+// 选定一套：记住、更新面板高亮、换上主题
+const choose = async ($: EngineInterface, id: string) => {
+  await $.store.set(STORE_KEY, id)
+  await update($, current, () => id)
+  return apply($, id)
+}
+
 const usage = () =>
-  `可选主题：${THEMES.map(t => `${t.name}（/sakura ${t.aliases[1] ?? t.id}）`).join('、')}；不带参数就轮换到下一套。`
+  `可选主题：${THEMES.map(t => `${t.name}（/sakura ${t.aliases[1] ?? t.id}）`).join('、')}；只输入 /sakura 会打开选择面板。`
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'sakura',
-      description: '切换樱花主题：桃红 / 珊瑚 / 暮樱橘',
-      argumentHint: '[桃红|珊瑚|橘]',
+      description: '打开樱花主题面板，或直接写主题名切换',
+      argumentHint: '[主题名]',
       immediate: true,
     })
-    await apply($, await savedId($))
+    const id = await savedId($)
+    await update($, current, () => id)
+    await apply($, id)
     return next(e)
   })
 
   on('command.run', { command: 'sakura' }, async ($, e) => {
     const word = e.args.trim()
-    let id: string
-    if (word) {
-      const found = findTheme(word)
-      if (!found) return { text: `没有叫「${word}」的主题。${usage()}`, isTextDisplayOnly: true }
-      id = found.id
-    } else {
-      // 不带参数：轮换到下一套
-      const current = await savedId($)
-      const i = THEMES.findIndex(t => t.id === current)
-      id = THEMES[(i + 1) % THEMES.length]!.id
+    if (!word) {
+      // 只输入 /sakura：在输入框上方打开面板，不进对话
+      await update($, isPickerOpen, () => true)
+      return { isTextDisplayOnly: true }
     }
-    await $.store.set(STORE_KEY, id)
-    const t = await apply($, id)
+    const found = findTheme(word)
+    if (!found) return { text: `没有叫「${word}」的主题。${usage()}`, isTextDisplayOnly: true }
+    const t = await choose($, found.id)
     return { text: `樱花主题：${t.name}`, isTextDisplayOnly: true }
+  })
+
+  // 发消息时收起面板：放到后台做，出错也不挡住消息
+  on('prompt.submit', ($, e, next) => {
+    void (async () => {
+      if (await read($, isPickerOpen)) await update($, isPickerOpen, () => false)
+    })().catch(() => {})
+    return next(e)
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey || !(await read($, isPickerOpen))) return next(e)
+
+    const id = await read($, current)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap={1}>
+        <Text dimColor>樱花主题</Text>
+        {THEMES.map((t, i) => (
+          <Button
+            key={t.id}
+            label={t.name}
+            hotkey={i < 9 ? String(i + 1) : undefined}
+            variant={t.id === id ? 'primary' : 'secondary'}
+            onPress={() => choose($, t.id)}
+          />
+        ))}
+        <Button key="close" label="关闭" dimColor onPress={() => update($, isPickerOpen, () => false)} />
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
@@ -83,7 +122,8 @@ export const register: Register = on => {
     const scene = e.props.scene
     if (!scene.startsWith(SCENE_PREFIX)) return next(e)
 
+    const b = builtOf(scene.slice(SCENE_PREFIX.length))
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={builtOf(scene.slice(SCENE_PREFIX.length)).scene} alt="樱花枝下，花瓣慢慢飘落" />
+    return <Svg source={b.scene} alt={b.t.alt} />
   })
 }
