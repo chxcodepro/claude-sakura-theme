@@ -1,0 +1,5 @@
+# 引擎自动生成的类型文件
+.claude-plugin/types/
+node_modules/
+*.log
+.DS_Store

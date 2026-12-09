@@ -1,0 +1,10 @@
+{
+  "name": "sakura-theme",
+  "version": "0.1.0",
+  "description": "Claude Desktop 樱花主题（春樱桃红 / 春樱珊瑚 / 暮樱橘），飘落樱花背景、毛玻璃、圆角气泡，用 /sakura 切换",
+  "author": { "name": "chxcodepro", "url": "https://github.com/chxcodepro" },
+  "homepage": "https://github.com/chxcodepro/claude-sakura-theme",
+  "repository": "https://github.com/chxcodepro/claude-sakura-theme",
+  "license": "MIT",
+  "keywords": ["theme", "sakura", "claude-desktop", "mod"]
+}
