@@ -4,6 +4,8 @@ import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
 import { makeColors } from './make-colors.js'
 import { sceneOf } from './scenes.js'
 import { DEFAULT_THEME, findTheme, THEMES } from './themes.js'
+import type { SakuraTheme } from './themes.js'
+import { makeThumb, THUMB_HEIGHT, THUMB_WIDTH } from './thumbs.js'
 
 const STORE_KEY = 'theme'
 const SCENE_PREFIX = 'sakura-'
@@ -12,11 +14,25 @@ const SCENE_PREFIX = 'sakura-'
 const isPickerOpen = atom({ plugin: 'sakura-theme', key: 'isPickerOpen' } as const, false)
 const current = atom({ plugin: 'sakura-theme', key: 'current' } as const, DEFAULT_THEME)
 
-// 加载时把每套主题的配色和背景都算好
+// 预览卡片要用的颜色：这套主题的底色、文字色和强调色
+const thumbOf = (t: SakuraTheme) => {
+  const mode = t.colors.light ?? t.colors.dark
+  const accent = t.colors.roles?.accent
+  return makeThumb({
+    scene: t.scene,
+    thumbArt: t.thumbArt,
+    anchors: { ...mode?.gray?.anchors },
+    accent: typeof accent === 'string' ? accent : '#bd106b',
+    glass: t.glass,
+    style: t.style,
+  })
+}
+
+// 加载时把每套主题的配色、背景和预览卡片都算好
 const BUILT = new Map(
   THEMES.map(t => {
     const { theme, problems } = makeColors(t.colors)
-    return [t.id, { t, colors: theme, problems, scene: sceneOf(t.scene) }] as const
+    return [t.id, { t, colors: theme, problems, scene: sceneOf(t.scene), thumb: thumbOf(t) }] as const
   }),
 )
 
@@ -100,19 +116,62 @@ export const register: Register = on => {
 
     const id = await read($, current)
     const { Box, Button, Text } = $.ui.resolve(e)
+    const close = () => update($, isPickerOpen, () => false)
+    const pick = (t: SakuraTheme, i: number) => (
+      <Button
+        key={t.id}
+        label={t.name}
+        hotkey={i < 9 ? String(i + 1) : undefined}
+        variant={t.id === id ? 'primary' : 'secondary'}
+        onPress={() => choose($, t.id)}
+      />
+    )
+
+    // 终端画不了图：只有一排按钮
+    if (e.surface === 'terminal') {
+      return (
+        <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap={1}>
+          <Text dimColor>樱花主题</Text>
+          {THEMES.map(pick)}
+          <Button key="close" label="关闭" dimColor onPress={close} />
+        </Box>
+      )
+    }
+
+    // 桌面、编辑器、手机：每套一张预览卡片，上面是缩略图，下面是按钮；当前这套用它的强调色描边。
+    // 卡片排成一行，面板只有一张卡片高：引擎按文字估面板高度，不算图片的像素高度，
+    // 面板一高到要上下滚，往下拉就会被它弹回去。一行放不下时左右滑（桌面和手机自己处理横向滚动）；
+    // VS Code 不能横着滚，那里换行排。
+    const { Svg } = $.ui.resolve(e)
+    const sideways = e.surface !== 'vscode'
+    const keys = `数字键 1–${Math.min(THEMES.length, 9)} 也行`
     return (
-      <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap={1}>
-        <Text dimColor>樱花主题</Text>
-        {THEMES.map((t, i) => (
-          <Button
-            key={t.id}
-            label={t.name}
-            hotkey={i < 9 ? String(i + 1) : undefined}
-            variant={t.id === id ? 'primary' : 'secondary'}
-            onPress={() => choose($, t.id)}
-          />
-        ))}
-        <Button key="close" label="关闭" dimColor onPress={() => update($, isPickerOpen, () => false)} />
+      <Box flexDirection="column" gap={0}>
+        <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap={1}>
+          <Text dimColor>{sideways ? `樱花主题：点名字换上，${keys}；放不下时左右滑` : `樱花主题：点名字换上，${keys}`}</Text>
+          <Button key="close" label="关闭" dimColor onPress={close} />
+        </Box>
+        <Box flexDirection="row" flexWrap={sideways ? 'nowrap' : 'wrap'} overflowX={sideways ? 'scroll' : undefined} gap={1}>
+          {THEMES.map((t, i) => {
+            const b = builtOf(t.id)
+            const accent = t.colors.roles?.accent
+            return (
+              <Box
+                key={`card-${t.id}`}
+                flexDirection="column"
+                alignItems="center"
+                flexShrink={0}
+                gap={0}
+                padding={0}
+                borderStyle="round"
+                borderColor={t.id === id && typeof accent === 'string' ? accent : 'transparent'}
+              >
+                <Svg source={b.thumb} alt={`${t.name}预览：${t.alt}`} width={THUMB_WIDTH} height={THUMB_HEIGHT} />
+                {pick(t, i)}
+              </Box>
+            )
+          })}
+        </Box>
       </Box>
     )
   })

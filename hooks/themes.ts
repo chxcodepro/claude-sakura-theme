@@ -1,11 +1,13 @@
 // 全部主题：三套樱花（数值来自樱花粉选择器，背景染粉 40%，强调色和气泡跟随花色）、
-// 三套 Claude 娘（书房午后配色 + 三张立绘，见 girl-art.ts）、
-// 四套 DeepSeek 娘（深海·晴 / 深海·夜 两种配色 × 两张立绘，见 deepseek-art.ts，那个文件按 CC BY-NC-SA 4.0 发布）
+// 一套 Claude 娘（书房午后配色 + 萌系立绘，见 girl-art.ts）、
+// 两套 DeepSeek 娘（深海·晴 / 深海·夜 两种配色 + 萌系立绘，见 deepseek-art.ts，那个文件按 CC BY-NC-SA 4.0 发布）
 import type { ThemeBackdropGlass, ThemeStyle } from 'claude-code'
 
-import { DEEPSEEK_BASE, DEEPSEEK_CUTE } from './deepseek-art.js'
-import { GIRL_CUTE, GIRL_IVORY, GIRL_ORANGE } from './girl-art.js'
+import { DEEPSEEK_CUTE } from './deepseek-art.js'
+import { DEEPSEEK_CUTE_THUMB } from './deepseek-thumbs.js'
+import { GIRL_CUTE } from './girl-art.js'
 import type { GirlArt } from './girl-art.js'
+import { GIRL_CUTE_THUMB } from './girl-thumbs.js'
 import type { makeColors } from './make-colors.js'
 import type { AnyScenePalette } from './scenes.js'
 
@@ -18,6 +20,8 @@ export type SakuraTheme = {
   glass: ThemeBackdropGlass
   style: ThemeStyle
   scene: AnyScenePalette
+  // 面板预览卡片用的低分辨率立绘（立绘主题才有）
+  thumbArt?: GirlArt
   // 背景的无障碍描述
   alt: string
 }
@@ -25,7 +29,7 @@ export type SakuraTheme = {
 const ROLES = { danger: '#c23b4b', success: '#3f8a5c', warning: '#a8701c', pro: '#8a5cb8' } as const
 const TEXT = { 'text-primary': '#2e2226', 'text-secondary': '#5a474d', 'text-muted': '#6e5a60' } as const
 
-// DeepSeek 娘的两套配色：深海·晴（浅色）、深海·夜（深色），背景是往上冒的气泡，鲸尾在右边所以几乎不出画
+// DeepSeek 娘的两套配色：深海·晴（浅色）、深海·夜（深色），背景是往上冒的气泡，人物几乎不出画
 const WHALE = {
   sunny: {
     colors: {
@@ -224,17 +228,13 @@ export const THEMES: readonly SakuraTheme[] = [
       petalCount: 36,
     },
   },
-  girl('girl-cute', 'Claude娘·可爱', ['cute', '可爱', 'claude娘', '4'], GIRL_CUTE, '米色书房里，抱着橙色书本、笑得很开心的橙发少女，身边飘着小花'),
-  girl('girl-ivory', 'Claude娘·米白', ['ivory', '米白', '5'], GIRL_IVORY, '米色书房里，穿米白长裙、抱着橙色书本的橙发少女，身边飘着小花'),
-  girl('girl-orange', 'Claude娘·暖橙', ['orange', '暖橙', '6'], GIRL_ORANGE, '米色书房里，穿暖橙长裙、抱着橙色书本的橙发少女，身边飘着小花'),
-  whale('ds-sunny', 'DeepSeek娘·晴', ['deepseek', '晴', '鲸鱼', '7'], 'sunny', DEEPSEEK_BASE, '淡蓝的海面，穿蓝白女仆装、拖着大鲸尾的蓝发少女，身边冒着气泡'),
-  whale('ds-sunny-cute', 'DeepSeek娘·晴·可爱', ['晴可爱', '吃白饭', '8'], 'sunny', DEEPSEEK_CUTE, '淡蓝的海面，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
-  whale('ds-deep', 'DeepSeek娘·夜', ['夜', '深海', '9'], 'deep', DEEPSEEK_BASE, '深夜的海里，穿蓝白女仆装、拖着大鲸尾的蓝发少女，身后一团冷光，身边冒着气泡'),
-  whale('ds-deep-cute', 'DeepSeek娘·夜·可爱', ['夜可爱', '大肥鱼', '10'], 'deep', DEEPSEEK_CUTE, '深夜的海里，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
+  girl('girl-cute', 'Claude娘·可爱', ['cute', '可爱', 'claude娘', '4'], GIRL_CUTE, GIRL_CUTE_THUMB, '米色书房里，抱着橙色书本、笑得很开心的橙发少女，身边飘着小花'),
+  whale('ds-sunny-cute', 'DeepSeek娘·晴·可爱', ['晴可爱', '吃白饭', 'deepseek', '晴', '鲸鱼', '5'], 'sunny', DEEPSEEK_CUTE, DEEPSEEK_CUTE_THUMB, '淡蓝的海面，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
+  whale('ds-deep-cute', 'DeepSeek娘·夜·可爱', ['夜可爱', '大肥鱼', '夜', '深海', '6'], 'deep', DEEPSEEK_CUTE, DEEPSEEK_CUTE_THUMB, '深夜的海里，捧着一碗白米饭开心地笑的鲸鱼女仆少女，身边冒着气泡'),
 ]
 
 
-function whale(id: string, name: string, aliases: readonly string[], mode: keyof typeof WHALE, art: GirlArt, alt: string): SakuraTheme {
+function whale(id: string, name: string, aliases: readonly string[], mode: keyof typeof WHALE, art: GirlArt, thumbArt: GirlArt, alt: string): SakuraTheme {
   const w = WHALE[mode]
   return {
     id,
@@ -244,17 +244,19 @@ function whale(id: string, name: string, aliases: readonly string[], mode: keyof
     colors: w.colors,
     glass: w.glass,
     style: w.style,
+    thumbArt,
     scene: { kind: 'claude-girl', art, floaterShape: 'bubble', bleed: 0.04, ...w.scene },
   }
 }
 
-// Claude 娘主题共用「书房午后」配色：暖米底、橙色强调（对比度 4.9:1 以上）、桃杏色气泡
-function girl(id: string, name: string, aliases: readonly string[], art: GirlArt, alt: string): SakuraTheme {
+// Claude 娘主题用「书房午后」配色：暖米底、橙色强调（对比度 4.9:1 以上）、桃杏色气泡
+function girl(id: string, name: string, aliases: readonly string[], art: GirlArt, thumbArt: GirlArt, alt: string): SakuraTheme {
   return {
     id,
     name,
     aliases,
     alt,
+    thumbArt,
     colors: {
       label: 'Claude Girl',
       only: 'light',

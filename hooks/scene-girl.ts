@@ -26,7 +26,7 @@ const seeded = (seed: number) => () => {
 const n = (v: number) => (Math.round(v * 10) / 10).toString()
 
 // 一朵八瓣小花，一条路径画完：每片花瓣是一段从花心出去再回来的弧
-const BLOOM = (() => {
+export const BLOOM = (() => {
   let d = ''
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4, b = a + Math.PI / 8, c = a - Math.PI / 8
@@ -43,7 +43,7 @@ const GIRL_STYLE = `
 `
 
 // 人物在场景里的高度（viewBox 1000 高），贴右下角
-const ART_HEIGHT = 640
+export const ART_HEIGHT = 640
 
 export const makeGirlScene = (p: GirlScenePalette): string => {
   const rnd = seeded(20261209)

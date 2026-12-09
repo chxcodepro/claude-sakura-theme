@@ -21,7 +21,7 @@ const seeded = (seed: number) => () => {
 }
 const n = (v: number) => (Math.round(v * 10) / 10).toString()
 
-const BRANCH_PATHS = [
+export const BRANCH_PATHS = [
   ['M-40 30C80 60 200 110 330 125', 16],
   ['M330 125C430 135 520 160 610 215', 9],
   ['M610 215C650 240 680 270 700 300', 4],
@@ -32,12 +32,12 @@ const BRANCH_PATHS = [
   ['M90 55C110 20 140 0 170 -20', 6],
 ] as const
 
-const BLOSSOMS = [
+export const BLOSSOMS = [
   [150, 75, 7], [80, 48, 5], [280, 112, 6], [245, 250, 7], [215, 322, 5], [330, 128, 7],
   [420, 142, 6], [470, 152, 5], [530, 72, 7], [610, 46, 5], [610, 214, 7], [700, 300, 6], [165, -10, 4], [380, 120, 4], [655, 255, 4],
 ] as const
 
-const PETAL = 'M0 0C3 -6 11 -7 14 -2C13 4 6 8 0 0Z'
+export const PETAL = 'M0 0C3 -6 11 -7 14 -2C13 4 6 8 0 0Z'
 export const BANDS = [['a', 200], ['b', 500], ['c', 800]] as const
 
 // 飘落、翻转、星星明暗的动画，樱花和 Claude 娘两种场景共用
