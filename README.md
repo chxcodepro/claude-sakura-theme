@@ -79,7 +79,7 @@ claude plugin install sakura-theme --marketplace chxcodepro/claude-sakura-theme
 ## 立绘从哪来
 
 - 官方主题背景只接受纯矢量（照片、内嵌的 base64 图片都会被拒），所以立绘都是先用 gpt-image-2.6 按提示词生成，再抠掉背景、用 [vtracer](https://github.com/visioncortex/vtracer) 转成折线矢量。每张图有两个背景版本：高清版（`hooks/*-art-hd.ts`，1448 像素高、不压色，切成四五层）和会动的普通版（`hooks/*-art.ts`，720 像素高、约 20 色，一个 Svg 装得下）。
-- **Claude 娘**（[`hooks/girl-art.ts`](hooks/girl-art.ts)、[`hooks/girl-art-hd.ts`](hooks/girl-art-hd.ts)）：社区里对 Claude 的萌拟人形象，按共同特征（橙色长直发、八瓣花头饰、抱着书的文学少女）写的原创提示词生成，没有使用任何画师的作品，也没有画 Anthropic 的 logo 或吉祥物。随仓库按 MIT 发布。
+- **Claude 娘**（[`hooks/girl-art.ts`](hooks/girl-art.ts)、[`hooks/girl-art-hd.ts`](hooks/girl-art-hd.ts)）：社区里对 Claude 的萌拟人形象，按共同特征（橙色长直发、八瓣花头饰、抱着书的文学少女）写的原创提示词生成，没有使用任何画师的作品，也没有画 Anthropic 的 logo 或吉祥物。随仓库按 MITNC-1.0 发布。
 - **预览卡片**（[`hooks/thumbs.ts`](hooks/thumbs.ts)）：背景按场景简化后静止画出；立绘用同一张图的较小版本（[`hooks/girl-thumbs.ts`](hooks/girl-thumbs.ts)、[`hooks/deepseek-thumbs.ts`](hooks/deepseek-thumbs.ts)，360 像素高、不压色，高分屏上五官也清楚），每张角色卡片 9 万字符以内。
 - **DeepSeek 娘**（[`hooks/deepseek-art.ts`](hooks/deepseek-art.ts)、[`hooks/deepseek-art-hd.ts`](hooks/deepseek-art-hd.ts)）：按流行的「女仆鲸鱼娘」形象生成（萌系画风，捧着一碗白米饭）。这个形象来自上善无形的原创角色「溟月」（蓝色渐变长发、呆毛、鲸鳍、鲸尾），ZipZipPipe 在此基础上加入 DeepSeek 元素并换上女仆装；两位作者都声明按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 开放二次创作。因此**这两个文件和预览卡片用的 `hooks/deepseek-thumbs.ts` 单独按 CC BY-NC-SA 4.0 发布**：使用时须署名上善无形和 ZipZipPipe，不得用于商业目的，衍生作品须以相同协议共享。详见 [NOTICE.md](NOTICE.md)。
 
@@ -91,4 +91,4 @@ claude plugin install sakura-theme --marketplace chxcodepro/claude-sakura-theme
 
 ## 许可
 
-除 `hooks/deepseek-art.ts`、`hooks/deepseek-art-hd.ts` 和 `hooks/deepseek-thumbs.ts` 外，代码和其余文件按 [MIT](LICENSE) 发布；这三个文件按 CC BY-NC-SA 4.0 发布，见 [NOTICE.md](NOTICE.md)。
+除 `hooks/deepseek-art.ts`、`hooks/deepseek-art-hd.ts` 和 `hooks/deepseek-thumbs.ts` 外，代码和其余文件按 [MITNC-1.0](LICENSE) 发布；这三个文件按 CC BY-NC-SA 4.0 发布，见 [NOTICE.md](NOTICE.md)。

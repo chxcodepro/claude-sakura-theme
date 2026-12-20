@@ -1,6 +1,6 @@
 # 授权说明
 
-本仓库的代码和大部分文件按 [MIT](LICENSE) 发布，**例外是 `hooks/deepseek-art.ts`、`hooks/deepseek-art-hd.ts` 和 `hooks/deepseek-thumbs.ts`**。
+本仓库的代码和大部分文件按 [MITNC-1.0](LICENSE) 发布，**例外是 `hooks/deepseek-art.ts`、`hooks/deepseek-art-hd.ts` 和 `hooks/deepseek-thumbs.ts`**。
 
 ## hooks/deepseek-art.ts、hooks/deepseek-art-hd.ts、hooks/deepseek-thumbs.ts：CC BY-NC-SA 4.0
 
